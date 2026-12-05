@@ -216,7 +216,7 @@ impl TerminalSession {
         self.parser.screen_mut().set_scrollback(0);
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn spawn_for_test(
         program: &str,
         args: &[&str],
@@ -344,6 +344,7 @@ fn control_byte(character: char) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::time::{Duration, Instant};
 
     fn key(code: KeyCode) -> KeyEvent {
