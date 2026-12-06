@@ -7,6 +7,9 @@ license = "MIT OR Apache-2.0"
 authors = ["Thiago Palmieri <palmieri@adastra.aleeas.com>"]
 description = "Client for the iocc TUI device broker"
 repository = "https://github.com/Thiapalm/iocc"
+readme = "README.md"
+keywords = ["i2c", "mcp2221", "broker", "embedded"]
+categories = ["embedded", "hardware-support"]
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }

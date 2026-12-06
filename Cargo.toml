@@ -8,6 +8,8 @@ authors = ["Thiago Palmieri <palmieri@adastra.aleeas.com>"]
 description = "This is a command line tool for communicating with I2C devices connected to the USBIOExtender"
 readme = "README.md"
 repository = "https://github.com/Thiapalm/iocc"
+keywords = ["i2c", "usb", "mcp2221", "cli", "hardware"]
+categories = ["command-line-utilities", "hardware-support"]
 
 [workspace]
 members = ["iocc-bus"]

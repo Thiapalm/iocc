@@ -24,15 +24,18 @@ Available operations: `ping`, `status`, `scan`, `info`, `read`, `write`, `gpio_r
 
 ## Dependency
 
-This crate lives in the `iocc` repository and is not published on crates.io yet. Depend on
-it by path or git:
+After publication, this crate will be available on
+[crates.io](https://crates.io/crates/iocc-bus). Depend on it by version, path or git:
 
 ```toml
 [dependencies]
-iocc-bus = { path = "../iocc/iocc-bus" }
+iocc-bus = "0.1"
+# or
+# iocc-bus = { path = "../iocc/iocc-bus" }
 # or
 # iocc-bus = { git = "https://github.com/Thiapalm/iocc", package = "iocc-bus" }
 ```
 
-See [`docs/tui-plugins.md`](../docs/tui-plugins.md#sharing-the-device-between-plugins) for
-the manifest fields and the raw protocol.
+See the
+[plugin documentation](https://github.com/Thiapalm/iocc/blob/main/docs/tui-plugins.md#sharing-the-device-between-plugins)
+for the manifest fields and the raw protocol.
