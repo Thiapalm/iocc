@@ -93,18 +93,14 @@ crate uses the path dependency:
 iocc-bus = { version = "0.1.0", path = "../../iocc-bus" }
 ```
 
-In a separate project, point it at the repository branch that contains the
-crate (currently `tui`) and remove the `path`:
+In a separate project, point it at the repository tag that contains the crate
+and remove the `path`:
 
 ```toml
-iocc-bus = { git = "https://github.com/Thiapalm/iocc", branch = "tui" }
+iocc-bus = { git = "https://github.com/Thiapalm/iocc", tag = "v1.3.0" }
 ```
 
-After the 1.2.0 release, replace the branch with the matching tag:
-
-```toml
-iocc-bus = { git = "https://github.com/Thiapalm/iocc", tag = "v1.2.0" }
-```
+Use `branch = "master"` instead of `tag` to follow the development version.
 
 The broker exists on Unix only. The template checks `cfg!(unix)` and declares
 `exclusive` on Windows, so iocc releases the chip before running each view or

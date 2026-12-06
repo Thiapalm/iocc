@@ -1,7 +1,7 @@
 # `IOExtender Control Center (IOCC)`
 
 <p align=center>
-  <a href="https://github.com/Thiapalm/iocc"><img src="https://img.shields.io/badge/version-v1.2.0-red"></a>
+  <a href="https://github.com/Thiapalm/iocc"><img src="https://img.shields.io/badge/version-v1.3.0-red"></a>
   <a href="http://www.apache.org/licenses/LICENSE-2.0"><img src="https://img.shields.io/badge/License-ApacheV2-green"></a>
  <a href="http://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-green"></a>
 </p>
@@ -34,16 +34,22 @@ The USBIOExtender board has an I2C connector and a number of IO Pins that can be
 
 ## Version Revision
 
+1.3.0 - Chart axes, terminal and shared broker
+- Chart axes: `min`/`max` on a `chart` view pin the y axis for discrete signals, and the labels of stacked watch panels share a width so the graphs start at the same column
+- Terminal tab (5): an interactive shell in a real PTY, `F12`/`Enter` to focus, `Ctrl+C` sent to the shell while focused, `PageUp`/`PageDown` scrollback and `Enter` to restart an exited shell; it receives `IOCC_SOCKET` so commands typed there share the device with the TUI
+- `iocc config import <file>` merges a plugin's YAML sections into the shared `config.yaml`, preserving comments, ordering and line endings; `--force` replaces existing sections
+- A running TUI is detected automatically (`ping`): `status`/`scan`/`read`/`write` and plugins use the broker by default; `--direct` forces exclusive access and `--broker` (alias `--via-tui`) requires a broker
+- Plugins receive `IOCC_SOCKET` only when a broker is used, so an exported value no longer leaks into a direct run
+- Windows CI: the terminal test helpers are gated to Unix builds
+
 1.2.0 - Broker and panel tooling
-- Terminal tab: a real PTY with the user's shell, `F12` to take/release the keyboard, `Ctrl+C` sent to the shell while focused, and automatic `IOCC_SOCKET` so commands typed there share the device with the TUI
-- `iocc config import <file>` adds the sections of a plugin's config file to the shared `config.yaml` (installers call it automatically)
 - Pin any panel (several from the same plugin), reorder the watches and remove one with `x`
 - Scroll the *Watches* column, zoom a panel and scroll its content
 - Chart panels (`kind: "chart"`) plot a metric over the history, with min/max and a compact fallback
 - Record the pinned `metrics` panels to CSV (`g`, `IOCC_RECORD` overrides the path)
 - Device broker gains `ping`, `status`, `scan`, `gpio_read` and `gpio_write`
 - New `iocc-bus` crate so plugins use the broker without reimplementing the protocol
-- The broker is used automatically on the command line when a TUI is running; `--direct` forces the old exclusive access and `--broker` (alias `--via-tui`) requires a broker
+- `iocc --via-tui` runs `status`/`scan`/`read`/`write` through a running TUI (direct access remains the default)
 
 1.1.0 - Terminal UI
 - New interactive terminal UI (`iocc tui`) with scan, register editor, plugin panels and log
