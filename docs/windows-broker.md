@@ -1,8 +1,10 @@
 # Windows device broker
 
-Status: implemented for the 1.4.0 release; local Windows cross-check covers
-`iocc-bus` and the broker transport. The full Windows build and runtime are
-exercised by CI (`windows-latest`) and the manual checklist below.
+Status (2026-12-07): main repository implemented and pushed. PR
+[#8](https://github.com/Thiapalm/iocc/pull/8) is open, references #7 and has green
+CI on Linux, macOS and Windows (including the template job). The remaining work
+is merging/tagging and moving the two external plugin repositories; the full
+checklist is at the end of this document.
 
 ## Goal
 
@@ -78,11 +80,14 @@ The broker keeps its Unix fallback to `temp_dir()/iocc-<pid>.sock` when
 
 ### Plugins and template
 
-- `iocc-bench`, `iocc-powmon` and `templates/iocc-plugin` use
-  `iocc_bus::supports_broker()` for the manifest `device` field.
-- `IOCC_SOCKET` handling is no longer behind `#[cfg(unix)]`.
-- `iocc-powmon` drops its private broker client and uses `iocc_bus::Bus`.
-- Plugin repositories pick up the new behavior through the `v1.4.0` tag.
+- `templates/iocc-plugin` is done: it uses `iocc_bus::supports_broker()` for the
+  manifest `device` field, has no Unix gate around `IOCC_SOCKET`, and depends on
+  `iocc-bus` 0.2.0.
+- `iocc-bench` and `iocc-powmon` are separate repositories and are **not done
+  yet**. They still depend on the `v1.3.0` tag (or have no `iocc-bus`
+  dependency) and still use `cfg!(unix)` / a private Unix client.
+- They pick up the new behavior through the `v1.4.0` tag, so their update is
+  blocked on the merge and tag.
 
 ## Security
 
@@ -106,12 +111,63 @@ follow-up can set an explicit SDDL DACL through
   to exclusive, and a stale `IOCC_SOCKET` falls back to direct access.
 - The MCP2221 needs a WinUSB/libusbK driver (Zadig) for direct access.
 
-## Follow-up
+## Remaining work (handoff)
 
-- `iocc-bench` and `iocc-powmon` are separate repositories that depend on
-  `iocc-bus` by git tag. After `v1.4.0` is tagged, switch them to
-  `tag = "v1.4.0"`, replace `cfg!(unix)` with `iocc_bus::supports_broker()` and
-  drop the private broker client in `iocc-powmon` in favor of `iocc_bus::Bus`.
-  They could not be updated before the tag without pointing at an unpublished
-  revision.
+Resume from here in the next session. Branch: `feat/windows-broker`
+(`fdfd264` + `4489fcb`). Do not delete the branch until the PR is merged and
+`v1.4.0` is tagged.
+
+### 1. Merge and tag
+
+- [ ] Review and merge PR [#8](https://github.com/Thiapalm/iocc/pull/8) into
+      `master`. It closes #7.
+- [ ] Confirm the `release` workflow created the `v1.4.0` GitHub release/tag
+      after the merge (the workflow reads the version from `Cargo.toml`).
+- [ ] Publish `iocc-bus` 0.2.0 and `iocc` 1.4.0 to crates.io if the release
+      process requires it; the workflow only creates the tag, it does not run
+      `cargo publish`.
+
+### 2. `iocc-bench` (separate repository)
+
+- [ ] Change `iocc-bus` to `tag = "v1.4.0"` in `Cargo.toml`.
+- [ ] Replace `cfg!(unix)` with `iocc_bus::supports_broker()` in
+      `src/manifest.rs` (the `device` value and the test expectation).
+- [ ] Remove the `#[cfg(unix)]` gates in `src/bus.rs`: the `PathBuf` import,
+      `Bus::Broker`, the `IOCC_SOCKET` branch, the broker arms in
+      `read`/`write` and the test module.
+- [ ] Run fmt/clippy/tests; add or confirm Windows CI coverage.
+
+### 3. `iocc-powmon` (separate repository)
+
+- [ ] Add `iocc-bus = { git = "https://github.com/Thiapalm/iocc", tag = "v1.4.0" }`
+      to `Cargo.toml` (it currently has no `iocc-bus` dependency).
+- [ ] Delete the private client in `src/bus.rs` (the `Client` built on
+      `std::os::unix::net::UnixStream`, around lines 79-132) and use
+      `iocc_bus::Bus` for broker mode.
+- [ ] Replace the hardcoded `"device": "shared"` entries in `src/manifest.rs`
+      (6 occurrences) and the test at line ~91 with
+      `iocc_bus::supports_broker()`.
+- [ ] Run fmt/clippy/tests; add or confirm Windows CI coverage.
+
+### 4. Manual Windows validation
+
+- [ ] `iocc tui` creates `\\.\pipe\iocc-<user>-<hash>` and a `shared` view
+      updates.
+- [ ] In another terminal, `iocc scan`, `iocc read`/`write` and a plugin command
+      reach the broker without "resource busy".
+- [ ] A shared stream keeps running while another plugin runs a shared action;
+      an exclusive action pauses and restarts it.
+- [ ] A second TUI detects the live pipe, keeps the first broker and falls back
+      to exclusive instead of splitting clients.
+- [ ] A stale `IOCC_SOCKET` falls back to direct access; `--broker` fails with a
+      clear message.
+- [ ] GPIO read/write works through the broker.
+- [ ] Direct USB access works after installing the MCP2221 WinUSB/libusbK driver
+      with Zadig.
+
+### 5. Optional security hardening
+
+- [ ] Set an explicit DACL with
+      `ListenerOptionsExt::security_descriptor` instead of inheriting the
+      process default DACL.
 
