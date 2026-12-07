@@ -687,6 +687,7 @@ dependencies = [
  "clap",
  "dirs",
  "embedded-hal",
+ "interprocess",
  "iocc-bus",
  "mcp2221",
  "portable-pty",
