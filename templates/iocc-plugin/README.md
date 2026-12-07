@@ -97,14 +97,14 @@ In a separate project, point it at the repository tag that contains the crate
 and remove the `path`:
 
 ```toml
-iocc-bus = { git = "https://github.com/Thiapalm/iocc", tag = "v1.3.0" }
+iocc-bus = { git = "https://github.com/Thiapalm/iocc", tag = "v1.4.0" }
 ```
 
 Use `branch = "master"` instead of `tag` to follow the development version.
 
-The broker exists on Unix only. The template checks `cfg!(unix)` and declares
-`exclusive` on Windows, so iocc releases the chip before running each view or
-action; adjust that line if you target another platform.
+The broker is available on Unix and Windows. The template asks
+`iocc_bus::supports_broker()` and declares `shared` there; on other platforms it
+declares `exclusive`, so iocc releases the chip before running each view or action.
 
 ## Configuration
 
@@ -193,8 +193,8 @@ This template publishes:
 | `threshold` | number in volts, default from the config | `shared` |
 | `reset` | confirmation prompt | `exclusive` |
 
-On Windows the manifest declares `exclusive` for those views/actions instead,
-because the broker only exists on Unix (`cfg!(unix)` in `src/manifest.rs`).
+On platforms without a broker transport the manifest declares `exclusive` for
+those views/actions instead (`iocc_bus::supports_broker()` in `src/manifest.rs`).
 
 Output formats expected by the TUI:
 
@@ -215,7 +215,7 @@ the broker operations and the pinning/recording keys.
 | Plugin does not appear | The file must be named `iocc-<name>`, executable, next to `iocc` or in `PATH` |
 | `resource busy` | A `shared` view opened the USB device itself. Keep `IOCC_SOCKET` and use `iocc_bus::Bus` |
 | `device in exclusive use by a plugin` | Another plugin is running an `exclusive` action; wait for it to finish |
-| `IOCC_SOCKET` is missing | On Windows there is no broker, or the view/action is declared `exclusive` |
+| `IOCC_SOCKET` is missing | The view/action is declared `exclusive`, or the platform has no broker transport |
 | Settings are not saved | `IOCC_CONFIG` is missing, or the file has no `mydev.settings` block |
 | Manifest timed out | `--iocc-manifest` opened the device or took longer than 3 s |
 | Action prompt shows an old value | Save the new value, and make the manifest read the same config the command writes |

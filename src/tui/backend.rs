@@ -116,7 +116,7 @@ pub struct SharedDevice {
 }
 
 impl SharedDevice {
-    #[cfg(all(test, unix))]
+    #[cfg(test)]
     pub fn new_for_tests(tx: Sender<Event>) -> SharedDevice {
         SharedDevice::new(
             DeviceParams {
@@ -216,18 +216,11 @@ fn spawn_with(params: DeviceParams, socket: Option<PathBuf>) -> Backend {
 
 /**
  * Backend for tests: a broker on a unique path, so parallel tests never rebind
- * or remove each other's socket.
+ * or remove each other's endpoint.
  */
 #[cfg(test)]
 pub fn spawn_for_tests(params: DeviceParams) -> Backend {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let path = std::env::temp_dir().join(format!(
-        "iocc-test-{}-{}.sock",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    spawn_with(params, Some(path))
+    spawn_with(params, Some(super::broker::test_path("spawn")))
 }
 
 fn backend_loop(
@@ -364,9 +357,9 @@ fn stop_streams(streams: &mut HashMap<String, Arc<Mutex<Child>>>, tx: &Sender<Ev
 }
 
 /**
- * Broker stubs for platforms without Unix sockets
+ * Broker stubs for platforms without a supported local transport
  */
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 mod broker {
     use super::SharedDevice;
     use std::path::PathBuf;
@@ -381,7 +374,7 @@ mod broker {
     }
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use super::broker;
 
 fn start_broker(shared: &Arc<SharedDevice>) -> Option<PathBuf> {

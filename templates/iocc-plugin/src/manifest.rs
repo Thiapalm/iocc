@@ -21,9 +21,13 @@ pub const MANIFEST_FLAG: &str = "--iocc-manifest";
 /// leave it usable. `reset` keeps the default (`exclusive`): it invalidates the
 /// device state, so the TUI pauses the streams while it runs.
 pub fn json(settings: &Settings) -> String {
-    // The broker only exists on Unix; elsewhere every view/action must let the
-    // TUI release the MCP2221 before running.
-    let device = if cfg!(unix) { "shared" } else { "exclusive" };
+    // The broker is available on Unix and Windows; elsewhere every view/action
+    // must let the TUI release the MCP2221 before running.
+    let device = if iocc_bus::supports_broker() {
+        "shared"
+    } else {
+        "exclusive"
+    };
     serde_json::json!({
         "protocol": 1,
         "title": "My device (template)",
@@ -112,7 +116,11 @@ mod tests {
             .unwrap();
         assert_eq!(chart["kind"], "chart");
         assert_eq!(chart["metric"], "Voltage");
-        let expected = if cfg!(unix) { "shared" } else { "exclusive" };
+        let expected = if iocc_bus::supports_broker() {
+            "shared"
+        } else {
+            "exclusive"
+        };
         assert_eq!(chart["device"], expected);
 
         let live = value["views"]

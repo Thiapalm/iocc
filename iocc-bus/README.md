@@ -3,9 +3,11 @@
 Rust client for the device broker exposed by `iocc tui`. A `shared` plugin can use the
 MCP2221 while the TUI keeps it open, without reimplementing the JSON protocol.
 
-The TUI listens on a Unix socket and passes its path as `IOCC_SOCKET`. The client also
-reads `$XDG_RUNTIME_DIR/iocc.sock` when the variable is not set. The broker only exists on
-Unix; on other platforms the `Bus` methods return `Error::Unsupported`.
+The TUI listens on a local endpoint and passes it as `IOCC_SOCKET`: a Unix socket
+(`$XDG_RUNTIME_DIR/iocc.sock` by default) on Linux and macOS, a named pipe
+(`\\.\pipe\iocc-<user>-<hash>`) on Windows. On platforms without a local broker
+transport the `Bus` methods return `Error::Unsupported`; `supports_broker()` tells
+you which case applies.
 
 ```rust
 let mut bus = iocc_bus::Bus::connect()?;
@@ -29,7 +31,7 @@ After publication, this crate will be available on
 
 ```toml
 [dependencies]
-iocc-bus = "0.1"
+iocc-bus = "0.2"
 # or
 # iocc-bus = { path = "../iocc/iocc-bus" }
 # or
