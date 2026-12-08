@@ -62,13 +62,18 @@ jobs:
         run: |
           version=$(grep -m1 '^version' Cargo.toml | sed -E 's/version *= *"([^"]+)"/\1/')
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
-      - name: Create release if the tag does not exist yet
+      - name: Package crates and generate checksums
+        run: |
+          cargo package --workspace --locked
+          (cd target/package && sha256sum *.crate) > SHA256SUMS
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ steps.version.outputs.tag }}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release $tag already exists, skipping (bump the version in Cargo.toml to publish a new one)."
+            echo "Release $tag already exists; refreshing its package assets."
           else
             gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
           fi
+          gh release upload "$tag" target/package/*.crate SHA256SUMS --clobber

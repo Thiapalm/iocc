@@ -100,6 +100,13 @@ cargo build --release
 cargo install --path .   # or copy target/release/iocc to a folder in PATH
 ```
 
+Release packages include a `SHA256SUMS` file. After downloading the `.crate`
+assets, verify them with:
+
+```bash
+sha256sum --check SHA256SUMS
+```
+
 Plugins must be in the same folder as `iocc` or in `PATH`; `iocc --help` lists the ones found under *Detected Plugins*.
 
 ### Linux USB permissions
