@@ -338,7 +338,7 @@ fn use_broker(cli: &Cli) -> Option<PathBuf> {
     if cli.broker && socket.is_none() {
         let where_ = iocc_bus::socket_path()
             .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "IOCC_SOCKET or $XDG_RUNTIME_DIR/iocc.sock".to_string());
+            .unwrap_or_else(|| "IOCC_SOCKET (no default broker path on this platform)".to_string());
         eprintln!("Error: --broker was given but no iocc broker answered at {where_}");
         exit(1);
     }

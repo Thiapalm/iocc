@@ -23,7 +23,6 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 pub enum Bus {
     /// Through the TUI broker (`IOCC_SOCKET`)
-    #[cfg_attr(not(unix), allow(dead_code))]
     Broker(iocc_bus::Bus),
     /// Direct access to the MCP2221
     Local(mcp2221::Handle),
@@ -33,10 +32,9 @@ impl Bus {
     /// Opens the broker when the TUI exported `IOCC_SOCKET`, otherwise opens the
     /// first MCP2221 found.
     pub fn open(speed: u32, reset_on_open: bool, timeout_ms: u64) -> Result<Bus> {
-        #[cfg(unix)]
         if let Some(path) = std::env::var_os("IOCC_SOCKET").filter(|path| !path.is_empty()) {
             // Do not fall back to the USB device here: the TUI owns it and the
-            // open would fail with "resource busy". A missing socket is an error.
+            // open would fail with "resource busy". A missing endpoint is an error.
             return Ok(Bus::Broker(iocc_bus::Bus::connect_path(path)?));
         }
 
@@ -111,7 +109,7 @@ impl Bus {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, any(unix, windows)))]
 mod tests {
     use super::*;
 

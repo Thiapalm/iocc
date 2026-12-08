@@ -82,16 +82,22 @@ binary, so the new settings are available on the first run.
 
 ## Sharing the device between plugins
 
-Only one process can open the MCP2221. The TUI keeps it open and exposes a small broker on a Unix
-socket, whose path is passed to plugins as `IOCC_SOCKET` (also exported to manifest requests).
-A plugin that talks through the socket can run **while** other plugins use the bus, and the TUI
-serializes the transactions. This is what makes it possible to watch power consumption while
-another plugin drives GPIO, for example.
+Only one process can open the MCP2221. The TUI keeps it open and exposes a small broker on a local
+endpoint, whose path is passed to plugins as `IOCC_SOCKET` (also exported to manifest requests).
+On Unix the endpoint is a socket, on Windows a named pipe. A plugin that talks through it can run
+**while** other plugins use the bus, and the TUI serializes the transactions. This is what makes it
+possible to watch power consumption while another plugin drives GPIO, for example.
 
-The socket path is chosen in this order: a non-empty `IOCC_SOCKET`, then `$XDG_RUNTIME_DIR/iocc.sock`,
-then a per process file in the temp directory (only reachable through the variable, e.g. when there
-is no runtime dir). It is created with mode `0600` and recreated when the TUI starts. The broker only
-exists on Unix.
+The endpoint is chosen in this order: a non-empty `IOCC_SOCKET`, then the platform default —
+`$XDG_RUNTIME_DIR/iocc.sock` on Unix and `\\.\pipe\iocc-<user>-<hash>` on Windows — then, on Unix
+only, a per process file in the temp directory (reachable through the variable, e.g. when there is
+no runtime dir). The Unix socket is created with mode `0600` and recreated when the TUI starts; the
+named pipe inherits the process DACL and disappears with the TUI. A live broker keeps its endpoint:
+a second TUI detects it and falls back to exclusive access instead of splitting clients between two
+brokers.
+
+Direct USB access on Windows needs a WinUSB/libusbK driver (for example installed with
+[Zadig](https://zadig.akeo.ie/)); through the broker no driver beyond the pipe is involved.
 
 The Terminal tab exports the same socket to the shell it starts (`IOCC_TERMINAL=1` marks the session),
 so a command typed there finds the broker automatically: `iocc scan`, `iocc bench on` or a plugin run
@@ -101,7 +107,7 @@ Protocol: one JSON object per line, one response line each.
 
 ```jsonc
 // request                                       // response
-{"id":1,"op":"ping"}                             {"id":1,"ok":true,"protocol":1,"version":"1.3.0"}
+{"id":1,"op":"ping"}                             {"id":1,"ok":true,"protocol":1,"version":"1.4.0"}
 {"id":2,"op":"status"}                           {"id":2,"ok":true,"info":"MCP rev A.6 ..."}
 {"id":3,"op":"scan"}                             {"id":3,"ok":true,"info":"MCP rev A.6 ...","devices":[32,74]}
 {"id":4,"op":"info","address":74}                {"id":4,"ok":true,"info":"MCP rev A.6 ...","address":74}
@@ -132,8 +138,9 @@ Rules:
 - A stream stopped by the TUI (pause for an exclusive action, unpin, selection change, shutdown) is
   not an error and is restarted when it is wanted again. A stream that exits by itself shows its exit
   code/stderr in the panel and stays stopped until `R` reloads the manifests.
-- The socket is only created on Unix; elsewhere shared views show an error panel and shared actions
-  refuse to run, while exclusive ones are unchanged.
+- The broker is created on Unix and Windows; elsewhere shared views show an error panel and shared
+  actions refuse to run, while exclusive ones are unchanged. `iocc_bus::supports_broker()` reports
+  which case applies, so a manifest can declare `exclusive` where there is no transport.
 - Command line use follows the same idea: `iocc <name> ...` sets `IOCC_SOCKET` when a running TUI answers `ping`, so the plugin shares the chip instead of failing with "resource busy". `--direct` leaves the variable unset and the plugin opens the device itself; `--broker` (alias `--via-tui`) requires a broker and fails when none is running.
 - The native `iocc status`/`scan`/`read`/`write` commands also use the detected broker by default. Use `--direct` to keep opening the device directly, or `--broker` to require a running TUI:
 
@@ -146,8 +153,9 @@ Rules:
   iocc --broker status   # error if no TUI is running
   ```
 
-  It uses `IOCC_SOCKET` or `$XDG_RUNTIME_DIR/iocc.sock`; export `IOCC_SOCKET` when the TUI was started
-  with a custom path. `--broker` is rejected for `iocc tui` (which owns the device itself).
+  It uses `IOCC_SOCKET`, `$XDG_RUNTIME_DIR/iocc.sock` on Unix or `\\.\pipe\iocc-<user>-<hash>` on
+  Windows; export `IOCC_SOCKET` when the TUI was started with a custom path. `--broker` is rejected
+  for `iocc tui` (which owns the device itself).
 - Plugin commands from another terminal use the same socket automatically, so the chip stays with the
   TUI:
 
@@ -156,8 +164,8 @@ Rules:
   iocc bench on
   ```
 
-In Rust, the [`iocc-bus`](../iocc-bus) crate implements this protocol (Unix; the `Bus` stubs return
-`Unsupported` elsewhere), so a plugin can just call the typed methods:
+In Rust, the [`iocc-bus`](../iocc-bus) crate implements this protocol on Unix (via `UnixStream`) and
+Windows (via named pipes), so a plugin can just call the typed methods:
 
 ```rust
 let mut bus = iocc_bus::Bus::connect()?;
@@ -166,7 +174,7 @@ println!("{} {:?}", scan.info, scan.devices);
 let data = bus.read(0x4A, 0x02, 2)?;
 ```
 
-A minimal client (Python, Unix) for the example above:
+A minimal client (Python) for the example above:
 
 ```python
 import json, os, socket
@@ -177,6 +185,16 @@ request = {"id": 1, "op": "read", "address": 0x4A, "register": 0x02, "count": 2}
 sock.sendall((json.dumps(request) + "\n").encode())
 reply = json.loads(sock.makefile().readline())
 print(reply["data"] if reply["ok"] else reply["error"])
+```
+
+On Windows a named pipe is not an `AF_UNIX` socket; open it as a binary file instead:
+
+```python
+import json, os
+
+with open(os.environ["IOCC_SOCKET"], "r+b", buffering=0) as pipe:
+    pipe.write((json.dumps(request) + "\n").encode())
+    reply = json.loads(pipe.readline())
 ```
 
 For streams, send a request per sample and read one line per request; there is no subscription op.
@@ -243,9 +261,9 @@ A non zero exit code shows stdout/stderr in red instead.
 | `cannot connect to the iocc TUI broker at ...` | stale `IOCC_SOCKET`, or the TUI that created it is gone. Unset it to fall back to direct device access. |
 | `device in exclusive use by a plugin` | an `exclusive` view/action is using the chip; wait for it to finish. |
 | Panel says `command exited ...` | the streaming command ended. Fix it and press `R` to reload the manifests. |
-| `this panel needs the device broker (shared device), unavailable here` | the platform is not Unix, or the TUI could not create the socket. |
+| `this panel needs the device broker (shared device), unavailable here` | the platform has no broker transport, or the TUI could not create the endpoint. |
 | Watches show `paused` | an exclusive action is running; they restart automatically when it finishes. |
-| A `shared` action is refused | there is no broker socket (not Unix, or a stale `IOCC_SOCKET`); see above. |
+| A `shared` action is refused | there is no broker endpoint (no transport on this platform, or a stale `IOCC_SOCKET`); see above. |
 | `pin a metrics panel before recording (p)` | `g` records only pinned `metrics` views; pin one first. |
 | `Error: --broker was given but no iocc broker answered ...` | the TUI is not running, or it uses a custom `IOCC_SOCKET` that is not exported in this shell. Drop `--broker` for automatic/direct access. |
 | Recording file is not where expected | the path is in the log when recording starts; set `IOCC_RECORD` to choose it. |

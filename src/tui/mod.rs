@@ -1,5 +1,5 @@
 mod backend;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 mod broker;
 mod manifest;
 mod record;
@@ -1525,13 +1525,24 @@ impl App {
 }
 
 /**
- * Removes the broker socket this TUI created. The thread that listens on it
+ * Removes the broker endpoint this TUI created. A Unix socket file would only
+ * confuse the next client; a Windows named pipe disappears with the process.
+ */
+fn cleanup_endpoint(path: &std::path::Path) {
+    #[cfg(any(unix, windows))]
+    broker::cleanup(path);
+    #[cfg(not(any(unix, windows)))]
+    let _ = path;
+}
+
+/**
+ * Removes the broker endpoint this TUI created. The thread that listens on it
  * ends with the process, so a stale path would only confuse the next client.
  */
 impl Drop for App {
     fn drop(&mut self) {
         if let Some(path) = &self.socket {
-            let _ = std::fs::remove_file(path);
+            cleanup_endpoint(path);
         }
     }
 }

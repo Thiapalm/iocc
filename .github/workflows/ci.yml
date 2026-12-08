@@ -29,7 +29,11 @@ jobs:
       - run: cargo test
 
   template:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -39,6 +43,7 @@ jobs:
         with:
           workspaces: templates/iocc-plugin -> target
       - name: Install libudev (Linux)
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libudev-dev libusb-1.0-0-dev pkg-config
       - run: cargo fmt --check --manifest-path templates/iocc-plugin/Cargo.toml
       - run: cargo clippy --manifest-path templates/iocc-plugin/Cargo.toml --all-targets -- -D warnings
@@ -57,13 +62,18 @@ jobs:
         run: |
           version=$(grep -m1 '^version' Cargo.toml | sed -E 's/version *= *"([^"]+)"/\1/')
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
-      - name: Create release if the tag does not exist yet
+      - name: Package crates and generate checksums
+        run: |
+          cargo package --workspace --locked
+          (cd target/package && sha256sum *.crate) > SHA256SUMS
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ steps.version.outputs.tag }}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release $tag already exists, skipping (bump the version in Cargo.toml to publish a new one)."
+            echo "Release $tag already exists; refreshing its package assets."
           else
             gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
           fi
+          gh release upload "$tag" target/package/*.crate SHA256SUMS --clobber
